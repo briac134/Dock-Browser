@@ -13,7 +13,7 @@ INSTALL_DIR  := /Applications
 SWIFT        := swiftc
 SOURCES      := $(wildcard Sources/*.swift)
 FRAMEWORKS   := -framework Cocoa -framework WebKit
-SWIFTFLAGS   := -O -parse-as-library
+SWIFTFLAGS   := -O
 
 .PHONY: all build run install dmg clean sign
 
