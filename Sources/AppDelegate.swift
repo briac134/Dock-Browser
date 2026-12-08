@@ -26,12 +26,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         // Ouvre la page d'accueil en silence
-        browser?.load(urlString: "https://www.google.com")
+        browser?.load(urlString: "https://duckduckgo.com")
     }
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         guard let browser else { return nil }
         LinkTarget.shared.browser = browser
+        ButtonTarget.shared.browser = browser
         return MenuBuilder.shared.buildDockMenu(browser: browser)
     }
 

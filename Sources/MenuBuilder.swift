@@ -55,6 +55,13 @@ final class MenuBuilder: NSObject {
         linksItem.submenu = linksMenu
         menu.addItem(linksItem)
 
+        // Buttons (construit immédiatement à partir du cache des contrôles visibles)
+        let buttonsItem = NSMenuItem(title: "Buttons", action: nil, keyEquivalent: "")
+        let buttonsMenu = NSMenu(title: "Buttons")
+        Self.populateButtons(buttonsMenu, buttons: browser.cachedVisibleButtons)
+        buttonsItem.submenu = buttonsMenu
+        menu.addItem(buttonsItem)
+
         return menu
     }
 
@@ -92,6 +99,24 @@ final class MenuBuilder: NSObject {
             submenu.addItem(item)
         }
     }
+
+    private static func populateButtons(_ submenu: NSMenu,
+                                        buttons: [(title: String, index: Int)]) {
+        if buttons.isEmpty {
+            let empty = NSMenuItem(title: "No buttons", action: nil, keyEquivalent: "")
+            empty.isEnabled = false
+            submenu.addItem(empty)
+            return
+        }
+        for button in buttons {
+            let item = NSMenuItem(title: button.title,
+                                  action: #selector(ButtonTarget.clickButton(_:)),
+                                  keyEquivalent: "")
+            item.representedObject = button.index
+            item.target = ButtonTarget.shared
+            submenu.addItem(item)
+        }
+    }
 }
 
 /// Petit relais pour les clics sur les liens (évite d'exposer BrowserController au menu)
@@ -102,5 +127,16 @@ final class LinkTarget: NSObject {
     @objc func openLink(_ sender: NSMenuItem) {
         guard let url = sender.representedObject as? URL else { return }
         browser?.open(url: url)
+    }
+}
+
+/// Relays cached Dock-menu button selections back to the current WKWebView.
+final class ButtonTarget: NSObject {
+    static let shared = ButtonTarget()
+    weak var browser: BrowserController?
+
+    @objc func clickButton(_ sender: NSMenuItem) {
+        guard let index = sender.representedObject as? Int else { return }
+        browser?.clickVisibleButton(index: index)
     }
 }
