@@ -13,10 +13,7 @@ INSTALL_DIR  := /Applications
 SWIFT        := swiftc
 SOURCES      := $(wildcard Sources/*.swift)
 FRAMEWORKS   := -framework Cocoa -framework WebKit
-SWIFTFLAGS   := -O
-
-# Universal binary : arm64 (M3) + x86_64 (Intel)
-ARCHS        := arm64 x86_64
+SWIFTFLAGS   := -O -parse-as-library
 
 .PHONY: all build run install dmg clean sign
 
@@ -27,19 +24,10 @@ build: $(APP_BUNDLE)
 $(APP_BUNDLE): $(SOURCES) Info.plist $(wildcard Resources/*)
 	@set -e; \
 	trap 'status=$$?; if [ $$status -ne 0 ]; then rm -rf "$(APP_BUNDLE)"; fi' 0; \
-	echo "==> Compilation (universal: $(ARCHS))"; \
+	echo "==> Compilation (Apple Silicon arm64)"; \
 	mkdir -p $(MACOS_DIR) $(RES_DIR); \
 	$(SWIFT) $(SWIFTFLAGS) -target arm64-apple-macos12.0 \
-	    $(FRAMEWORKS) $(SOURCES) -o $(BUILD_DIR)/$(APP_NAME)-arm64; \
-	if $(SWIFT) $(SWIFTFLAGS) -target x86_64-apple-macos12.0 \
-	    $(FRAMEWORKS) $(SOURCES) -o $(BUILD_DIR)/$(APP_NAME)-x86_64; then \
-	    lipo -create $(BUILD_DIR)/$(APP_NAME)-arm64 $(BUILD_DIR)/$(APP_NAME)-x86_64 \
-	        -output $(MACOS_DIR)/$(APP_NAME); \
-	else \
-	    echo "WARNING: x86_64 build failed; creating an arm64-only app."; \
-	    cp $(BUILD_DIR)/$(APP_NAME)-arm64 $(MACOS_DIR)/$(APP_NAME); \
-	fi; \
-	rm -f $(BUILD_DIR)/$(APP_NAME)-arm64 $(BUILD_DIR)/$(APP_NAME)-x86_64; \
+	    $(FRAMEWORKS) $(SOURCES) -o $(MACOS_DIR)/$(APP_NAME); \
 	cp Info.plist $(CONTENTS)/Info.plist; \
 	if [ -f Resources/AppIcon.icns ]; then cp Resources/AppIcon.icns $(RES_DIR)/; fi; \
 	echo -n "APPL????" > $(CONTENTS)/PkgInfo; \

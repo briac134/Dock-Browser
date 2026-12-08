@@ -1,8 +1,8 @@
 import Cocoa
 
 /// Construit le menu contextuel (clic droit sur l'icône du Dock).
-/// Le menu est recalculé à chaque ouverture via NSMenuDelegate pour afficher le titre courant.
-final class MenuBuilder: NSObject, NSMenuDelegate {
+/// Le contenu du menu du Dock est construit à la demande depuis l’état courant du navigateur.
+final class MenuBuilder: NSObject {
 
     static let shared = MenuBuilder()
     weak var browser: BrowserController?
@@ -22,8 +22,6 @@ final class MenuBuilder: NSObject, NSMenuDelegate {
     func buildDockMenu(browser: BrowserController) -> NSMenu {
         self.browser = browser
         let menu = NSMenu()
-        menu.delegate = self
-
         // Titre (non cliquable, grisé)
         let title = NSMenuItem(title: browser.currentTitle, action: nil, keyEquivalent: "")
         title.isEnabled = false
@@ -50,29 +48,12 @@ final class MenuBuilder: NSObject, NSMenuDelegate {
         navItem.submenu = navMenu
         menu.addItem(navItem)
 
-        // Links (rempli dynamiquement à l'ouverture)
+        // Links (construit immédiatement à partir du cache de liens visibles)
         let linksItem = NSMenuItem(title: "Links", action: nil, keyEquivalent: "")
-        linksItem.submenu = NSMenu(title: "Links")
-        linksItem.submenu?.delegate = self
-        linksItem.submenu?.identifier = NSUserInterfaceItemIdentifier("links")
+        let linksMenu = NSMenu(title: "Links")
+        Self.populateLinks(linksMenu, links: browser.cachedVisibleLinks)
+        linksItem.submenu = linksMenu
         menu.addItem(linksItem)
-        menu.addItem(.separator())
-
-        // Options (même esprit que les applis normales)
-        let optItem = NSMenuItem(title: "Options", action: nil, keyEquivalent: "")
-        let optMenu = NSMenu()
-        optMenu.addItem(actionItem("Garder dans le Dock", #selector(keepInDockAction)))
-        optMenu.addItem(actionItem("Ouvrir avec la session", #selector(openAtLoginAction)))
-        optMenu.addItem(.separator())
-        optMenu.addItem(actionItem("Afficher dans le Finder", #selector(showInFinderAction)))
-        optItem.submenu = optMenu
-        menu.addItem(optItem)
-        menu.addItem(.separator())
-
-        // Standard
-        menu.addItem(withTitle: "Show All Windows", action: nil, keyEquivalent: "")
-        menu.addItem(withTitle: "Hide", action: nil, keyEquivalent: "")
-        menu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
 
         return menu
     }
@@ -92,41 +73,23 @@ final class MenuBuilder: NSObject, NSMenuDelegate {
     @objc private func scrollUpAction() { browser?.scrollUp() }
     @objc private func scrollDownAction() { browser?.scrollDown() }
 
-    @objc private func keepInDockAction() { OptionsHelper.toggleKeepInDock() }
-    @objc private func openAtLoginAction() { OptionsHelper.toggleOpenAtLogin() }
-    @objc private func showInFinderAction() { OptionsHelper.showInFinder() }
-
-    // MARK: - NSMenuDelegate : liens visibles
-
-    func menuWillOpen(_ menu: NSMenu) {
-        guard menu.identifier?.rawValue == "links", let browser else { return }
-        MenuBuilder.populateLinks(menu, browser: browser)
-    }
-
-    func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {}
-}
-
-// MARK: - Fabrique du sous-menu Links à l'ouverture
-
-extension MenuBuilder {
-    /// À appeler depuis le menu parent quand "Links" est survolé.
-    static func populateLinks(_ submenu: NSMenu, browser: BrowserController) {
-        submenu.removeAllItems()
-        browser.visibleLinks { links in
-            if links.isEmpty {
-                let empty = NSMenuItem(title: "Aucun lien visible", action: nil, keyEquivalent: "")
-                empty.isEnabled = false
-                submenu.addItem(empty)
-                return
-            }
-            for link in links {
-                let item = NSMenuItem(title: link.title,
-                                      action: #selector(LinkTarget.openLink(_:)),
-                                      keyEquivalent: "")
-                item.representedObject = link.href
-                item.target = LinkTarget.shared
-                submenu.addItem(item)
-            }
+    /// Populate synchronously; Dock menus cannot wait for WebKit's JS callback.
+    private static func populateLinks(_ submenu: NSMenu,
+                                      links: [(title: String, href: String)]) {
+        if links.isEmpty {
+            let empty = NSMenuItem(title: "No links", action: nil, keyEquivalent: "")
+            empty.isEnabled = false
+            submenu.addItem(empty)
+            return
+        }
+        for link in links {
+            guard let url = URL(string: link.href) else { continue }
+            let item = NSMenuItem(title: link.title,
+                                  action: #selector(LinkTarget.openLink(_:)),
+                                  keyEquivalent: "")
+            item.representedObject = url
+            item.target = LinkTarget.shared
+            submenu.addItem(item)
         }
     }
 }
@@ -137,7 +100,7 @@ final class LinkTarget: NSObject {
     weak var browser: BrowserController?
 
     @objc func openLink(_ sender: NSMenuItem) {
-        guard let href = sender.representedObject as? String else { return }
-        browser?.open(href: href)
+        guard let url = sender.representedObject as? URL else { return }
+        browser?.open(url: url)
     }
 }

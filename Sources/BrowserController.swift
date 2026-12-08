@@ -13,6 +13,9 @@ final class BrowserController: NSObject, WKNavigationDelegate {
     var onTitleUpdated: ((String) -> Void)?
 
     private var snapshotTimer: Timer?
+    private var linksRefreshTimer: Timer?
+    private var linksRefreshGeneration = 0
+    private(set) var cachedVisibleLinks: [(title: String, href: String)] = []
 
     var currentTitle: String { webView.title ?? "Sans titre" }
     var currentURL: URL? { webView.url }
@@ -48,6 +51,10 @@ final class BrowserController: NSObject, WKNavigationDelegate {
         // Mise à jour du snapshot périodique
         snapshotTimer = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: true) { [weak self] _ in
             self?.refreshSnapshot()
+        }
+        // Keep Dock-menu contents fresh after scrolling or dynamic page updates.
+        linksRefreshTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            self?.refreshVisibleLinks()
         }
     }
 
@@ -87,8 +94,19 @@ final class BrowserController: NSObject, WKNavigationDelegate {
         webView.evaluateJavaScript("window.scrollBy({top: window.innerHeight * 0.8, behavior: 'smooth'})", completionHandler: nil)
     }
 
-    /// Récupère les liens visibles dans le viewport courant
-    func visibleLinks(completion: @escaping ([(title: String, href: String)]) -> Void) {
+    /// Refresh the cache used by applicationDockMenu, which must build synchronously.
+    func refreshVisibleLinks() {
+        linksRefreshGeneration += 1
+        let generation = linksRefreshGeneration
+        visibleLinks { [weak self] links in
+            guard let self = self, self.linksRefreshGeneration == generation else { return }
+            self.cachedVisibleLinks = links
+        }
+    }
+
+    /// Fetch all unique anchors intersecting the current viewport.
+    private func visibleLinks(completion: @escaping ([(title: String, href: String)]) -> Void) {
+        let pageURL = webView.url
         let js = """
         (function() {
             const out = [];
@@ -103,13 +121,14 @@ final class BrowserController: NSObject, WKNavigationDelegate {
                 if (!href || seen.has(href)) return;
                 seen.add(href);
                 let text = (a.innerText || a.getAttribute('aria-label') || a.title || href).trim();
-                text = text.replace(/\\s+/g, ' ').slice(0, 80);
+                text = text.replace(/\\s+/g, ' ');
                 out.push({title: text || href, href: href});
             });
             return out;
         })();
         """
-        webView.evaluateJavaScript(js) { result, _ in
+        webView.evaluateJavaScript(js) { [weak self] result, _ in
+            guard let self = self, self.webView.url == pageURL else { return }
             let arr = (result as? [[String: String]]) ?? []
             let mapped = arr.compactMap { dict -> (String, String)? in
                 guard let t = dict["title"], let h = dict["href"] else { return nil }
@@ -119,8 +138,8 @@ final class BrowserController: NSObject, WKNavigationDelegate {
         }
     }
 
-    func open(href: String) {
-        navigate(input: href)
+    func open(url: URL) {
+        webView.load(URLRequest(url: url))
     }
 
     // MARK: - Snapshot pour le Dock
@@ -136,11 +155,18 @@ final class BrowserController: NSObject, WKNavigationDelegate {
 
     // MARK: - WKNavigationDelegate
 
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        linksRefreshGeneration += 1
+        cachedVisibleLinks = []
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         onTitleUpdated?(currentTitle)
-        // Snapshot après petit délai pour laisser la page se peindre
+        refreshVisibleLinks()
+        // Refresh again after paint; pages can populate links after navigation completes.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
             self?.refreshSnapshot()
+            self?.refreshVisibleLinks()
         }
     }
 
