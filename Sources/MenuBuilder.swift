@@ -99,8 +99,8 @@ final class MenuBuilder: NSObject, NSMenuDelegate {
     // MARK: - NSMenuDelegate : liens visibles
 
     func menuWillOpen(_ menu: NSMenu) {
-        guard menu.identifier?.rawValue == "links" else { return }
-        // Pour le sous-menu Links, on le remplit juste avant qu'il s'ouvre
+        guard menu.identifier?.rawValue == "links", let browser else { return }
+        MenuBuilder.populateLinks(menu, browser: browser)
     }
 
     func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {}

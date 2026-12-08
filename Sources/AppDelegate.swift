@@ -29,6 +29,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         browser?.load(urlString: "https://www.google.com")
     }
 
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        guard let browser else { return nil }
+        LinkTarget.shared.browser = browser
+        return MenuBuilder.shared.buildDockMenu(browser: browser)
+    }
+
     // Clic sur l'icône du Dock : ne rien faire, pas de fenêtre
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         return false
