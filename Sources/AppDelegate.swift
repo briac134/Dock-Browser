@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let browser else { return nil }
         LinkTarget.shared.browser = browser
         ButtonTarget.shared.browser = browser
+        TextFieldTarget.shared.browser = browser
         return MenuBuilder.shared.buildDockMenu(browser: browser)
     }
 

@@ -20,6 +20,7 @@ final class BrowserController: NSObject, WKNavigationDelegate {
     private var snapshotInFlight = false
     private(set) var cachedVisibleLinks: [(title: String, href: String)] = []
     private(set) var cachedVisibleButtons: [(title: String, index: Int)] = []
+    private(set) var cachedVisibleTextFields: [(title: String, index: Int)] = []
 
     var currentTitle: String { webView.title ?? "Sans titre" }
     var currentURL: URL? { webView.url }
@@ -113,6 +114,10 @@ final class BrowserController: NSObject, WKNavigationDelegate {
         visibleButtons { [weak self] buttons in
             guard let self = self, self.linksRefreshGeneration == generation else { return }
             self.cachedVisibleButtons = buttons
+        }
+        visibleTextFields { [weak self] fields in
+            guard let self = self, self.linksRefreshGeneration == generation else { return }
+            self.cachedVisibleTextFields = fields
         }
     }
 
@@ -208,6 +213,87 @@ final class BrowserController: NSObject, WKNavigationDelegate {
         }
     }
 
+    /// Cache visible editable controls and tag them for later menu selection.
+    private func visibleTextFields(completion: @escaping ([(title: String, index: Int)]) -> Void) {
+        let pageURL = webView.url
+        let js = """
+        (function() {
+            const out = [];
+            if (!window.__dockBrowserTextFieldIds) {
+                window.__dockBrowserTextFieldIds = new WeakMap();
+                window.__dockBrowserTextFieldNextId = 0;
+            }
+            const supportedTypes = new Set(['text', 'search', 'email', 'url', 'tel', 'password', 'number']);
+            const selector = 'input, textarea, [contenteditable]';
+            const visibleInViewport = (el, r) => r.bottom > 0 && r.top < window.innerHeight
+                && r.right > 0 && r.left < window.innerWidth && r.width > 0 && r.height > 0
+                && getComputedStyle(el).visibility !== 'hidden'
+                && getComputedStyle(el).display !== 'none'
+                && Number(getComputedStyle(el).opacity) > 0;
+            document.querySelectorAll(selector).forEach(el => {
+                if (el.matches('input')) {
+                    const type = (el.getAttribute('type') || '').toLowerCase();
+                    if (type && !supportedTypes.has(type)) return;
+                } else if (el.matches('textarea')) {
+                    // All textareas are editable text fields.
+                } else if (!el.isContentEditable) {
+                    return;
+                }
+                const r = el.getBoundingClientRect();
+                if (!visibleInViewport(el, r)) return;
+                let index = window.__dockBrowserTextFieldIds.get(el);
+                if (index === undefined) {
+                    index = window.__dockBrowserTextFieldNextId++;
+                    window.__dockBrowserTextFieldIds.set(el, index);
+                }
+                el.setAttribute('data-dock-browser-text-field-index', String(index));
+                const associatedLabel = el.labels ? Array.from(el.labels).map(label => label.innerText || label.textContent || '').join(' ').trim() : '';
+                const label = [associatedLabel, el.getAttribute('placeholder'), el.getAttribute('aria-label'), el.getAttribute('name')]
+                    .map(value => (value || '').trim().replace(/\s+/g, ' '))
+                    .find(value => value.length > 0);
+                out.push({title: (label || (el.isContentEditable ? 'Editable text' : 'Text field')).slice(0, 100), index: index});
+            });
+            return out;
+        })();
+        """
+        webView.evaluateJavaScript(js) { [weak self] result, _ in
+            guard let self = self, self.webView.url == pageURL else { return }
+            let array = result as? [[String: Any]] ?? []
+            let fields = array.compactMap { item -> (title: String, index: Int)? in
+                guard let title = item["title"] as? String, let index = item["index"] as? Int else { return nil }
+                return (title: title, index: index)
+            }
+            completion(fields)
+        }
+    }
+
+    /// Set a selected editable element's text and notify page listeners.
+    func setVisibleTextField(index: Int, value: String) {
+        let escapedValue = Self.javaScriptStringLiteral(value)
+        let js = """
+        (function() {
+            const element = document.querySelector('[data-dock-browser-text-field-index="\(index)"]');
+            if (!element) return;
+            element.focus();
+            if (element.isContentEditable) {
+                element.textContent = \(escapedValue);
+            } else {
+                element.value = \(escapedValue);
+            }
+            element.dispatchEvent(new Event('input', {bubbles: true}));
+            element.dispatchEvent(new Event('change', {bubbles: true}));
+        })();
+        """
+        webView.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    private static func javaScriptStringLiteral(_ value: String) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: [value], options: []),
+              let array = String(data: data, encoding: .utf8),
+              array.count >= 2 else { return "\"\"" }
+        return String(array.dropFirst().dropLast())
+    }
+
     /// Activate the tagged DOM element identified by the cached menu entry.
     func clickVisibleButton(index: Int) {
         let js = """
@@ -249,6 +335,7 @@ final class BrowserController: NSObject, WKNavigationDelegate {
         linksRefreshGeneration += 1
         cachedVisibleLinks = []
         cachedVisibleButtons = []
+        cachedVisibleTextFields = []
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

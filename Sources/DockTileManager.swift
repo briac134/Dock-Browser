@@ -11,6 +11,12 @@ private final class DockSnapshotView: NSView {
         let bounds = self.bounds
         guard bounds.width > 0, bounds.height > 0, image.size.width > 0, image.size.height > 0 else { return }
 
+        // Keep the tile transparent outside a macOS-style rounded icon silhouette.
+        // A radius near 22% of the side follows the familiar app-icon profile.
+        NSGraphicsContext.current?.cgContext.clear(bounds)
+        let cornerRadius = min(bounds.width, bounds.height) * 0.22
+        NSBezierPath(roundedRect: bounds, xRadius: cornerRadius, yRadius: cornerRadius).addClip()
+
         // Crop the source to the tile's aspect ratio, then fill every point of the tile.
         let tileAspect = bounds.width / bounds.height
         let imageAspect = image.size.width / image.size.height

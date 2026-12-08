@@ -62,6 +62,13 @@ final class MenuBuilder: NSObject {
         buttonsItem.submenu = buttonsMenu
         menu.addItem(buttonsItem)
 
+        // Text Fields (cached visible inputs and editable regions)
+        let textFieldsItem = NSMenuItem(title: "Text Fields", action: nil, keyEquivalent: "")
+        let textFieldsMenu = NSMenu(title: "Text Fields")
+        Self.populateTextFields(textFieldsMenu, fields: browser.cachedVisibleTextFields)
+        textFieldsItem.submenu = textFieldsMenu
+        menu.addItem(textFieldsItem)
+
         return menu
     }
 
@@ -117,6 +124,24 @@ final class MenuBuilder: NSObject {
             submenu.addItem(item)
         }
     }
+
+    private static func populateTextFields(_ submenu: NSMenu,
+                                           fields: [(title: String, index: Int)]) {
+        if fields.isEmpty {
+            let empty = NSMenuItem(title: "No text fields", action: nil, keyEquivalent: "")
+            empty.isEnabled = false
+            submenu.addItem(empty)
+            return
+        }
+        for field in fields {
+            let item = NSMenuItem(title: field.title,
+                                  action: #selector(TextFieldTarget.enterText(_:)),
+                                  keyEquivalent: "")
+            item.representedObject = field.index
+            item.target = TextFieldTarget.shared
+            submenu.addItem(item)
+        }
+    }
 }
 
 /// Petit relais pour les clics sur les liens (évite d'exposer BrowserController au menu)
@@ -138,5 +163,19 @@ final class ButtonTarget: NSObject {
     @objc func clickButton(_ sender: NSMenuItem) {
         guard let index = sender.representedObject as? Int else { return }
         browser?.clickVisibleButton(index: index)
+    }
+}
+
+
+/// Opens the compact text-entry panel for a selected cached DOM field.
+final class TextFieldTarget: NSObject {
+    static let shared = TextFieldTarget()
+    weak var browser: BrowserController?
+
+    @objc func enterText(_ sender: NSMenuItem) {
+        guard let index = sender.representedObject as? Int else { return }
+        TextEntryPanel.shared.present { [weak self] text in
+            self?.browser?.setVisibleTextField(index: index, value: text)
+        }
     }
 }
