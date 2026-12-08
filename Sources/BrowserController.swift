@@ -249,7 +249,7 @@ final class BrowserController: NSObject, WKNavigationDelegate {
                 el.setAttribute('data-dock-browser-text-field-index', String(index));
                 const associatedLabel = el.labels ? Array.from(el.labels).map(label => label.innerText || label.textContent || '').join(' ').trim() : '';
                 const label = [associatedLabel, el.getAttribute('placeholder'), el.getAttribute('aria-label'), el.getAttribute('name')]
-                    .map(value => (value || '').trim().replace(/\s+/g, ' '))
+                    .map(value => (value || '').trim().replace(/\\s+/g, ' '))
                     .find(value => value.length > 0);
                 out.push({title: (label || (el.isContentEditable ? 'Editable text' : 'Text field')).slice(0, 100), index: index});
             });
