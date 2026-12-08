@@ -25,20 +25,26 @@ all: build
 build: $(APP_BUNDLE)
 
 $(APP_BUNDLE): $(SOURCES) Info.plist $(wildcard Resources/*)
-	@echo "==> Compilation (universal: $(ARCHS))"
-	@mkdir -p $(MACOS_DIR) $(RES_DIR)
-	@for arch in $(ARCHS); do \
-	    $(SWIFT) $(SWIFTFLAGS) -target $$arch-apple-macos12.0 \
-	        $(FRAMEWORKS) $(SOURCES) -o $(BUILD_DIR)/$(APP_NAME)-$$arch ; \
-	done
-	@lipo -create $(BUILD_DIR)/$(APP_NAME)-arm64 $(BUILD_DIR)/$(APP_NAME)-x86_64 \
-	    -output $(MACOS_DIR)/$(APP_NAME)
-	@rm -f $(BUILD_DIR)/$(APP_NAME)-arm64 $(BUILD_DIR)/$(APP_NAME)-x86_64
-	@cp Info.plist $(CONTENTS)/Info.plist
-	@if [ -f Resources/AppIcon.icns ]; then cp Resources/AppIcon.icns $(RES_DIR)/; fi
-	@echo -n "APPL????" > $(CONTENTS)/PkgInfo
-	@$(MAKE) --no-print-directory sign
-	@echo "==> Build OK : $(APP_BUNDLE)"
+	@set -e; \
+	trap 'status=$$?; if [ $$status -ne 0 ]; then rm -rf "$(APP_BUNDLE)"; fi' 0; \
+	echo "==> Compilation (universal: $(ARCHS))"; \
+	mkdir -p $(MACOS_DIR) $(RES_DIR); \
+	$(SWIFT) $(SWIFTFLAGS) -target arm64-apple-macos12.0 \
+	    $(FRAMEWORKS) $(SOURCES) -o $(BUILD_DIR)/$(APP_NAME)-arm64; \
+	if $(SWIFT) $(SWIFTFLAGS) -target x86_64-apple-macos12.0 \
+	    $(FRAMEWORKS) $(SOURCES) -o $(BUILD_DIR)/$(APP_NAME)-x86_64; then \
+	    lipo -create $(BUILD_DIR)/$(APP_NAME)-arm64 $(BUILD_DIR)/$(APP_NAME)-x86_64 \
+	        -output $(MACOS_DIR)/$(APP_NAME); \
+	else \
+	    echo "WARNING: x86_64 build failed; creating an arm64-only app."; \
+	    cp $(BUILD_DIR)/$(APP_NAME)-arm64 $(MACOS_DIR)/$(APP_NAME); \
+	fi; \
+	rm -f $(BUILD_DIR)/$(APP_NAME)-arm64 $(BUILD_DIR)/$(APP_NAME)-x86_64; \
+	cp Info.plist $(CONTENTS)/Info.plist; \
+	if [ -f Resources/AppIcon.icns ]; then cp Resources/AppIcon.icns $(RES_DIR)/; fi; \
+	echo -n "APPL????" > $(CONTENTS)/PkgInfo; \
+	$(MAKE) --no-print-directory sign; \
+	echo "==> Build OK : $(APP_BUNDLE)"
 
 # Signature personnelle (ad-hoc, pas de compte développeur)
 sign:
