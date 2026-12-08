@@ -70,9 +70,9 @@ final class MenuBuilder: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
 
         // Standard
-        menu.addItem(withTitle: "Show All Windows", action: nil)
-        menu.addItem(withTitle: "Hide", action: nil)
-        menu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)))
+        menu.addItem(withTitle: "Show All Windows", action: nil, keyEquivalent: "")
+        menu.addItem(withTitle: "Hide", action: nil, keyEquivalent: "")
+        menu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
 
         return menu
     }
