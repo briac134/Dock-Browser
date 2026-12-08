@@ -13,7 +13,7 @@ INSTALL_DIR  := /Applications
 SWIFT        := swiftc
 SOURCES      := $(wildcard Sources/*.swift)
 FRAMEWORKS   := -framework Cocoa -framework WebKit
-SWIFTFLAGS   := -O -parse-as-library
+SWIFTFLAGS   := -O
 
 # Universal binary : arm64 (M3) + x86_64 (Intel)
 ARCHS        := arm64 x86_64
