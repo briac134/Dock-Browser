@@ -9,7 +9,7 @@ A small macOS browser that lives in the Dock: browse a page through its live Doc
 
 <table>
   <tr>
-    <th align="center">Aperçu de la démonstration</th>
+    <th align="center">App demo</th>
   </tr>
   <tr>
     <td align="center">
