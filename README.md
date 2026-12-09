@@ -6,7 +6,7 @@ A small macOS browser that lives in the Dock: browse a page through its live Doc
 
 ## Demo
 
-
+[Demo](https://github.com/user-attachments/assets/95a98a68-36a7-431b-9d98-8fcdc2686546)
 
 ## Features
 
