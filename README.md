@@ -5,8 +5,21 @@ A small macOS browser that lives in the Dock: browse a page through its live Doc
 ![macOS 12+](https://img.shields.io/badge/macOS-12%2B-111111?logo=apple&logoColor=white) ![Swift](https://img.shields.io/badge/Swift-project%20source-orange?logo=swift&logoColor=white) ![Apple Silicon](https://img.shields.io/badge/Architecture-Apple%20Silicon%20%28arm64%29-blue)
 
 ## Demo
+## Demo
 
-[Demo](https://github.com/user-attachments/assets/95a98a68-36a7-431b-9d98-8fcdc2686546)
+<table>
+  <tr>
+    <th align="center">Aperçu de la démonstration</th>
+  </tr>
+  <tr>
+    <td align="center">
+
+https://github.com/user-attachments/assets/3ab00abb-c2eb-41c4-9863-6a9969ce73a6
+
+</td>
+  </tr>
+</table>
+
 
 ## Features
 
